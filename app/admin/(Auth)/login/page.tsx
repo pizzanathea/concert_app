@@ -6,15 +6,17 @@ import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import TicketNav from "@/app/components/Ticket/TicketNav";
 import BrandText from "@/app/components/ui/BrandText";
+import { adminLogin, AdminApiError } from "@/lib/admin-api";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
@@ -23,8 +25,15 @@ export default function AdminLoginPage() {
       return;
     }
 
-    // Arahkan ke admin dashboard
-    router.push("/admin/dashboard");
+    setIsSubmitting(true);
+    try {
+      await adminLogin(email.trim(), password);
+      router.push("/admin/dashboard");
+    } catch (err) {
+      setError(err instanceof AdminApiError ? err.message : "Gagal login ke server.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -98,9 +107,10 @@ export default function AdminLoginPage() {
             {/* Tombol LOGIN (Border persegi panjang, tanpa logo) */}
             <button
               type="submit"
-              className="mt-7 flex w-full items-center justify-center border border-neutral-800 bg-transparent py-2.5 text-xs font-bold uppercase tracking-widest text-neutral-900 transition-all hover:bg-neutral-900 hover:text-white"
+              disabled={isSubmitting}
+              className="mt-7 flex w-full items-center justify-center border border-neutral-800 bg-transparent py-2.5 text-xs font-bold uppercase tracking-widest text-neutral-900 transition-all hover:bg-neutral-900 hover:text-white disabled:opacity-50"
             >
-              LOGIN
+              {isSubmitting ? "MEMPROSES..." : "LOGIN"}
             </button>
 
             {/* Forgot Password (Warna palet amber kita) */}

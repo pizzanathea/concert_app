@@ -1,75 +1,159 @@
 "use client";
 
-import { useState } from "react";
-import DataTable, { Column } from "@/app/components/admin/DataTable";
-import ConfirmDialog from "@/app/components/admin/ConfirmDialog";
-import BrandText from "@/app/components/ui/BrandText";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Receipt, RefreshCw } from "lucide-react";
+import {
+  AdminApiError,
+  fetchAdminOrders,
+  getAdminToken,
+  type AdminOrder,
+} from "@/lib/admin-api";
 
-type Pesanan = {
-  id: number;
-  pembeli: string;
-  event: string;
-  kelas: string;
-  total: number;
-  status: "Lunas" | "Pending" | "Dibatalkan";
-};
+export default function AdminOrdersPage() {
+  const router = useRouter();
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-const initialData: Pesanan[] = [
-  { id: 1, pembeli: "Raka Pratama", event: "Z Fest Day 1", kelas: "VIP", total: 2500000, status: "Lunas" },
-  { id: 2, pembeli: "Siti Halimah", event: "Z Fest Day 2", kelas: "Reguler", total: 850000, status: "Pending" },
-  { id: 3, pembeli: "Dimas Anggara", event: "Z Fest Day 1", kelas: "Reguler", total: 850000, status: "Dibatalkan" },
-];
+  const loadData = useCallback(async () => {
+    if (!getAdminToken()) {
+      router.replace("/admin/login");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const list = await fetchAdminOrders();
+      setOrders(list);
+    } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
+      setError(err instanceof AdminApiError ? err.message : "Gagal memuat daftar pesanan.");
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
 
-const badgeClass: Record<Pesanan["status"], string> = {
-  Lunas: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-  Pending: "bg-amber-50 text-amber-700 border border-amber-200",
-  Dibatalkan: "bg-red-50 text-red-600 border border-red-200",
-};
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
-export default function PesananPage() {
-  const [data, setData] = useState<Pesanan[]>(initialData);
-  const [deleteTarget, setDeleteTarget] = useState<Pesanan | null>(null);
+  const filtered = statusFilter === "all" ? orders : orders.filter((o) => o.status === statusFilter);
 
-  const formatRupiah = (n: number) =>
-    new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
-
-  const columns: Column<Pesanan>[] = [
-    { key: "pembeli", label: "Nama Pembeli" },
-    {
-      key: "event",
-      label: "Event",
-      render: (row: Pesanan) => <BrandText text={row.event} />,
-    },
-    { key: "kelas", label: "Kelas" },
-    { key: "total", label: "Total", render: (row: Pesanan) => formatRupiah(row.total) },
-    {
-      key: "status",
-      label: "Status",
-      render: (row: Pesanan) => (
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${badgeClass[row.status]}`}>
-          {row.status}
-        </span>
-      ),
-    },
-  ];
-
-  const handleDelete = () => {
-    if (!deleteTarget) return;
-    setData((prev) => prev.filter((item) => item.id !== deleteTarget.id));
-    setDeleteTarget(null);
-  };
+  const formatRupiah = (val: string) =>
+    new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      maximumFractionDigits: 0,
+    }).format(Number(val) || 0);
 
   return (
-    <>
-      <div className="p-8 space-y-6 bg-white min-h-full">
+    <div className="space-y-6 bg-white px-6 py-8 text-neutral-900 md:px-8">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-amber-600">Transaksi / Penjualan</span>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-900">Daftar Pesanan</h1>
+          <span className="text-xs font-bold uppercase tracking-widest text-amber-600">
+            Transaksi Pelanggan
+          </span>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-900 md:text-3xl">
+            Daftar Pesanan
+          </h1>
         </div>
-        <DataTable columns={columns} rows={data} onDelete={setDeleteTarget} />
+        <button
+          onClick={() => void loadData()}
+          className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-800 hover:bg-neutral-50"
+        >
+          <RefreshCw size={14} />
+          Refresh
+        </button>
       </div>
 
-      <ConfirmDialog open={!!deleteTarget} title="Hapus Pesanan?" description={`Pesanan dari "${deleteTarget?.pembeli}" akan dihapus permanen.`} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
-    </>
+      <div className="flex flex-wrap gap-2">
+        {["all", "pending", "paid", "cancelled", "expired"].map((st) => (
+          <button
+            key={st}
+            onClick={() => setStatusFilter(st)}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-bold uppercase ${
+              statusFilter === st
+                ? "bg-neutral-900 text-white"
+                : "border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50"
+            }`}
+          >
+            {st}
+          </button>
+        ))}
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-neutral-200 bg-neutral-50 text-[11px] uppercase tracking-wider text-neutral-600">
+              <th className="px-5 py-4 font-bold">Kode Pesanan</th>
+              <th className="px-5 py-4 font-bold">Pelanggan</th>
+              <th className="px-5 py-4 font-bold">Konser &amp; Item</th>
+              <th className="px-5 py-4 font-bold">Total</th>
+              <th className="px-5 py-4 font-bold">Status Order</th>
+              <th className="px-5 py-4 font-bold">Pembayaran</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-100">
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="px-5 py-8 text-center text-neutral-500">
+                  Memuat daftar pesanan...
+                </td>
+              </tr>
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-5 py-10 text-center text-neutral-500">
+                  <Receipt className="mx-auto mb-2 text-neutral-400" size={24} />
+                  Belum ada pesanan untuk filter ini.
+                </td>
+              </tr>
+            ) : (
+              filtered.map((order) => (
+                <tr key={order.id} className="hover:bg-neutral-50/70">
+                  <td className="px-5 py-4 font-mono text-xs font-bold text-neutral-900">
+                    {order.order_code}
+                  </td>
+                  <td className="px-5 py-4">
+                    <div className="font-semibold text-neutral-900">{order.customer?.name || "-"}</div>
+                    <div className="text-xs text-neutral-500">{order.customer?.email || "-"}</div>
+                  </td>
+                  <td className="px-5 py-4 text-xs text-neutral-700">
+                    <div className="font-bold text-neutral-900">{order.event?.title || "-"}</div>
+                    <div>
+                      {order.items
+                        .map((i) => `${i.category_name ?? "Tiket"} × ${i.quantity}`)
+                        .join(", ")}
+                    </div>
+                  </td>
+                  <td className="px-5 py-4 font-mono font-bold text-neutral-900">
+                    {formatRupiah(order.total_amount)}
+                  </td>
+                  <td className="px-5 py-4">
+                    <span className="rounded-full border border-neutral-200 px-2.5 py-0.5 text-xs font-bold uppercase text-neutral-800">
+                      {order.status}
+                    </span>
+                  </td>
+                  <td className="px-5 py-4 text-xs font-semibold uppercase text-amber-700">
+                    {order.payment?.status ?? "belum ada"}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
