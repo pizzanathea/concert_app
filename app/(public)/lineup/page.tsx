@@ -1,36 +1,95 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import BrandText from "@/app/components/ui/BrandText";
 import ScrambledText from "@/app/components/ui/ScrambledText";
+import { fetchAdminEvents, fetchArtists } from "@/lib/admin-api";
 
-const lineupDays = [
+type LineupDay = {
+  id: number;
+  weekday: string;
+  date: string;
+  year: string;
+  eventTitle?: string;
+  artists: string[];
+};
+
+const fallbackDays: LineupDay[] = [
   {
     id: 1,
     weekday: "FRIDAY",
     date: "12 DEC",
+    year: "2026",
     artists: ["Jon Batiste"],
   },
   {
     id: 2,
     weekday: "SATURDAY",
     date: "13 DEC",
+    year: "2026",
     artists: ["Ella Mai", "The 1975"],
   },
   {
     id: 3,
     weekday: "SUNDAY",
     date: "14 DEC",
+    year: "2026",
     artists: ["wave to earth"],
   },
-] as const;
+];
+
+const WEEKDAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+function formatEventDay(isoDate: string) {
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) {
+    return { weekday: "CONCERT", date: isoDate.slice(0, 10), year: "" };
+  }
+  return {
+    weekday: WEEKDAYS[d.getUTCDay()] ?? "CONCERT",
+    date: `${String(d.getUTCDate()).padStart(2, "0")} ${MONTHS[d.getUTCMonth()] ?? ""}`,
+    year: String(d.getUTCFullYear()),
+  };
+}
 
 export default function LineupPage() {
-  const [activeDay, setActiveDay] = useState(1);
-  const currentDay = lineupDays.find((day) => day.id === activeDay)!;
+  const [lineupDays, setLineupDays] = useState<LineupDay[]>(fallbackDays);
+  const [activeDay, setActiveDay] = useState<number>(fallbackDays[0].id);
   const { scrollY } = useScroll();
   const backgroundTextX = useTransform(scrollY, [0, 1100], [0, -420]);
+
+  useEffect(() => {
+    let mounted = true;
+    void Promise.all([fetchAdminEvents(), fetchArtists()])
+      .then(([events, artists]) => {
+        if (!mounted || events.length === 0) return;
+        const allArtistNames = artists.map((a) => a.name);
+        const mapped: LineupDay[] = events.map((ev) => {
+          const info = formatEventDay(ev.event_date);
+          const evArtists = (ev.artists ?? []).map((a) => a.name);
+          return {
+            id: ev.id,
+            weekday: info.weekday,
+            date: info.date,
+            year: info.year,
+            eventTitle: ev.title,
+            artists: evArtists.length > 0 ? evArtists : allArtistNames,
+          };
+        });
+        setLineupDays(mapped);
+        setActiveDay(mapped[0].id);
+      })
+      .catch(() => {
+        // Keep fallback static lineup if backend is unreachable.
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const currentDay = lineupDays.find((day) => day.id === activeDay) ?? lineupDays[0];
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#f7f5f0] text-black">
@@ -67,7 +126,7 @@ export default function LineupPage() {
             className="mb-8 flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.35em] text-amber-300"
           >
             <span className="h-px w-8 bg-amber-300" />
-            <BrandText text="Z FEST 2026" tone="on-dark" />
+            <BrandText text="Z FEST" tone="on-dark" />
             <span>/ ARTISTS LINEUP</span>
           </motion.p>
 
@@ -89,11 +148,10 @@ export default function LineupPage() {
             className="mt-10 flex flex-col justify-between gap-5 sm:flex-row sm:items-end"
           >
             <p className="max-w-md text-sm leading-7 text-white/55 md:text-base">
-              Three days, a different rhythm every day. Choose a date and meet
-              the artists taking the stage.
+              Choose a concert date and meet the artists taking the stage.
             </p>
             <span className="text-[9px] font-medium uppercase tracking-[0.28em] text-white/35">
-              12—14 December · Jakarta
+              {currentDay.eventTitle ?? "Jakarta Live"}
             </span>
           </motion.div>
         </div>
@@ -111,17 +169,17 @@ export default function LineupPage() {
               </h2>
             </div>
             <p className="text-[9px] font-medium uppercase tracking-[0.24em] text-black/40">
-              2026 festival schedule
+              Live festival schedule
             </p>
           </div>
 
           <div
             role="group"
             aria-label="Choose a festival day"
-            className="grid grid-cols-3 gap-2 sm:gap-4"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-4"
           >
             {lineupDays.map((day) => {
-              const isActive = activeDay === day.id;
+              const isActive = currentDay.id === day.id;
 
               return (
                 <button
@@ -145,6 +203,11 @@ export default function LineupPage() {
                   <span className="mt-2 block text-2xl font-black tracking-[-0.06em] sm:mt-3 sm:text-4xl">
                     {day.date}
                   </span>
+                  {day.eventTitle && (
+                    <span className={`mt-1 block truncate text-xs ${isActive ? "text-white/70" : "text-black/45"}`}>
+                      {day.eventTitle}
+                    </span>
+                  )}
                   {isActive && (
                     <motion.span
                       layoutId="lineup-active-day"
@@ -159,7 +222,7 @@ export default function LineupPage() {
 
           <div className="mt-8 flex items-center justify-between">
             <p className="text-[9px] font-semibold uppercase tracking-[0.28em] text-black/40">
-              {currentDay.weekday} · {currentDay.date} 2026
+              {currentDay.weekday} · {currentDay.date} {currentDay.year}
             </p>
             <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-black/40">
               {String(currentDay.artists.length).padStart(2, "0")} ARTIST
@@ -172,50 +235,56 @@ export default function LineupPage() {
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28 }}
-            className="mt-2"
+            className="mt-2 space-y-2"
           >
-            {currentDay.artists.map((artist, index) => (
-              <motion.div
-                key={`${currentDay.id}-${artist}`}
-                initial={{ opacity: 0, x: -18 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.08, duration: 0.35 }}
-                className={`group relative flex min-h-36 items-center gap-4 overflow-hidden rounded-2xl px-5 py-7 sm:min-h-48 sm:gap-8 sm:px-10 sm:py-10 ${
-                  index % 2 === 0 ? "bg-white/70" : "bg-[#efebe2]"
-                }`}
-              >
-                <span className="relative z-10 w-8 shrink-0 self-start pt-2 text-[9px] font-semibold tracking-[0.18em] text-amber-700 sm:w-12 sm:pt-4 sm:text-xs">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <h3 className="relative z-10 min-w-0 flex-1 text-[clamp(1.9rem,7vw,5.5rem)] font-black uppercase leading-[0.9] tracking-[-0.075em] transition-transform duration-300 group-hover:translate-x-2">
-                  <ScrambledText
-                    className="inline-block"
-                    effect="scramble"
-                    radius={110}
-                    strength={1}
-                    trail={0.25}
-                    duration={0.35}
-                    speed={1}
-                    scrambleChars=".:"
-                    scrambleColor="#d97706"
-                    clickBurst
-                    intro
-                  >
-                    {artist}
-                  </ScrambledText>
-                </h3>
-                <span
-                  aria-hidden="true"
-                  className="relative z-10 h-2 w-2 shrink-0 rounded-full bg-amber-400 transition-shadow duration-300 group-hover:shadow-[0_0_18px_rgba(251,191,36,0.8)] sm:h-3 sm:w-3"
-                />
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute -right-10 top-1/2 h-40 w-56 -translate-y-1/2 rounded-[45%] blur-[55px] ${
-                    index % 2 === 0 ? "bg-amber-300/20" : "bg-orange-400/15"
+            {currentDay.artists.length === 0 ? (
+              <div className="rounded-2xl bg-white/70 px-6 py-12 text-center text-sm text-black/50">
+                Lineup artis untuk konser ini akan segera diumumkan.
+              </div>
+            ) : (
+              currentDay.artists.map((artist, index) => (
+                <motion.div
+                  key={`${currentDay.id}-${artist}`}
+                  initial={{ opacity: 0, x: -18 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.08, duration: 0.35 }}
+                  className={`group relative flex min-h-36 items-center gap-4 overflow-hidden rounded-2xl px-5 py-7 sm:min-h-48 sm:gap-8 sm:px-10 sm:py-10 ${
+                    index % 2 === 0 ? "bg-white/70" : "bg-[#efebe2]"
                   }`}
-                />
-              </motion.div>
-            ))}
+                >
+                  <span className="relative z-10 w-8 shrink-0 self-start pt-2 text-[9px] font-semibold tracking-[0.18em] text-amber-700 sm:w-12 sm:pt-4 sm:text-xs">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="relative z-10 min-w-0 flex-1 text-[clamp(1.9rem,7vw,5.5rem)] font-black uppercase leading-[0.9] tracking-[-0.075em] transition-transform duration-300 group-hover:translate-x-2">
+                    <ScrambledText
+                      className="inline-block"
+                      effect="scramble"
+                      radius={110}
+                      strength={1}
+                      trail={0.25}
+                      duration={0.35}
+                      speed={1}
+                      scrambleChars=".:"
+                      scrambleColor="#d97706"
+                      clickBurst
+                      intro
+                    >
+                      {artist}
+                    </ScrambledText>
+                  </h3>
+                  <span
+                    aria-hidden="true"
+                    className="relative z-10 h-2 w-2 shrink-0 rounded-full bg-amber-400 transition-shadow duration-300 group-hover:shadow-[0_0_18px_rgba(251,191,36,0.8)] sm:h-3 sm:w-3"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute -right-10 top-1/2 h-40 w-56 -translate-y-1/2 rounded-[45%] blur-[55px] ${
+                      index % 2 === 0 ? "bg-amber-300/20" : "bg-orange-400/15"
+                    }`}
+                  />
+                </motion.div>
+              ))
+            )}
           </motion.div>
         </div>
       </section>
