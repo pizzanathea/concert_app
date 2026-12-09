@@ -44,7 +44,7 @@ export type DashboardSummary = {
 export type AdminPayment = {
   id: number;
   order_id: number;
-  method: "bank_transfer" | "qris";
+  method: "bank_transfer" | "qris" | "midtrans";
   amount: string;
   status: "pending" | "pending_verification" | "verified" | "rejected";
   rejection_reason: string | null;
@@ -126,6 +126,7 @@ export type AdminOrder = {
     quantity: number;
     unit_price: string;
     subtotal: string;
+    seat_labels?: string[];
     category_name?: string;
   }>;
   payment?: {
@@ -218,6 +219,9 @@ export async function adminRequest<T>(
   }
 
   if (!res.ok || payload?.success === false) {
+    if (auth && (res.status === 401 || res.status === 403)) {
+      clearAdminSession();
+    }
     const msg =
       typeof payload?.message === "string" && payload.message.trim().length > 0
         ? payload.message
@@ -283,11 +287,8 @@ export async function fetchAdminEvents(): Promise<AdminEvent[]> {
 }
 
 export async function fetchAllAdminEvents(): Promise<AdminEvent[]> {
-  const statuses = ["published", "draft", "completed", "cancelled"] as const;
-  const results = await Promise.all(
-    statuses.map((st) => adminRequest<AdminEvent[]>(`/events?status=${st}&per_page=50`, { auth: false }))
-  );
-  return results.flatMap((r) => (Array.isArray(r.data) ? r.data : []));
+  const res = await adminRequest<AdminEvent[]>("/admin/events?per_page=50");
+  return Array.isArray(res.data) ? res.data : [];
 }
 
 export async function fetchAdminEventAvailability(eventId: number): Promise<AdminCategoryAvailability[]> {
@@ -411,4 +412,35 @@ export async function updateCategory(
 
 export async function deleteCategory(categoryId: number): Promise<void> {
   await adminRequest<unknown>(`/admin/ticket-categories/${categoryId}`, { method: "DELETE" });
+}
+
+export type AdminTicketValidationResult = {
+  outcome: "checked_in" | "already_used" | "cancelled";
+  ticket: {
+    id: number;
+    code: string;
+    seat_label?: string;
+    status: "valid" | "used" | "cancelled";
+    created_at: string;
+    category_name?: string;
+    order_code?: string;
+    customer?: {
+      name: string;
+      email: string;
+    };
+    event?: {
+      id: number;
+      title: string;
+      event_date: string;
+      location: string;
+    };
+  };
+};
+
+export async function validateAdminTicket(code: string): Promise<AdminTicketValidationResult> {
+  const res = await adminRequest<AdminTicketValidationResult>("/admin/tickets/validate", {
+    method: "POST",
+    body: { code: code.trim() },
+  });
+  return res.data;
 }

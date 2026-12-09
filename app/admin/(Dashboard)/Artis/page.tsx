@@ -43,6 +43,10 @@ export default function AdminArtistsPage() {
       const list = await fetchArtists();
       setArtists(list);
     } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
       setError(err instanceof AdminApiError ? err.message : "Gagal memuat data artis.");
     } finally {
       setLoading(false);
@@ -111,6 +115,10 @@ export default function AdminArtistsPage() {
       showToast("Artis berhasil dihapus.");
       await loadData();
     } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
       setError(err instanceof AdminApiError ? err.message : "Gagal menghapus artis.");
     }
   };

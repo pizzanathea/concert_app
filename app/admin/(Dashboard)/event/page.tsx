@@ -55,6 +55,10 @@ export default function AdminEventsPage() {
       setEvents(evList);
       setArtists(artList);
     } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
       setError(err instanceof AdminApiError ? err.message : "Gagal memuat data konser.");
     } finally {
       setLoading(false);
@@ -104,12 +108,13 @@ export default function AdminEventsPage() {
     setSaving(true);
     setError(null);
     try {
+      const cleanTime = startTime.trim().slice(0, 5);
       const payload = {
         title: title.trim(),
         description: description.trim(),
         location: location.trim(),
         event_date: `${eventDate}T00:00:00Z`,
-        start_time: startTime.trim() ? `1970-01-01T${startTime.trim()}:00Z` : null,
+        start_time: cleanTime ? `1970-01-01T${cleanTime}:00Z` : null,
         image: image.trim() ? image.trim() : null,
         status,
         sales_status: salesStatus,
@@ -126,6 +131,10 @@ export default function AdminEventsPage() {
       setModalOpen(false);
       await loadData();
     } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
       setError(err instanceof AdminApiError ? err.message : "Gagal menyimpan konser.");
     } finally {
       setSaving(false);
@@ -144,6 +153,10 @@ export default function AdminEventsPage() {
       );
       await loadData();
     } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
       setError(err instanceof AdminApiError ? err.message : "Gagal mengubah status penjualan.");
     }
   };
@@ -156,6 +169,10 @@ export default function AdminEventsPage() {
       showToast("Konser dihapus.");
       await loadData();
     } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
       setError(err instanceof AdminApiError ? err.message : "Gagal menghapus konser.");
     }
   };

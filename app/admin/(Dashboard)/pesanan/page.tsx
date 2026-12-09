@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Receipt, RefreshCw } from "lucide-react";
+import { Download, Receipt, RefreshCw } from "lucide-react";
 import {
   AdminApiError,
   fetchAdminOrders,
@@ -51,6 +51,66 @@ export default function AdminOrdersPage() {
       maximumFractionDigits: 0,
     }).format(Number(val) || 0);
 
+  const formatItemSummary = (order: AdminOrder) =>
+    order.items
+      .map((i) => {
+        const seats =
+          i.seat_labels && i.seat_labels.length > 0 ? ` (${i.seat_labels.join(", ")})` : "";
+        return `${i.category_name ?? "Tiket"} × ${i.quantity}${seats}`;
+      })
+      .join("; ");
+
+  const handleExportCsv = () => {
+    if (filtered.length === 0) return;
+
+    const escapeCsv = (raw: string | number | null | undefined) => {
+      let s = String(raw ?? "");
+      if (/^[=+\-@]/.test(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+
+    const headers = [
+      "Kode Pesanan",
+      "Nama Pelanggan",
+      "Email",
+      "Konser",
+      "Item & Kursi",
+      "Total (IDR)",
+      "Status Order",
+      "Metode Pembayaran",
+      "Status Pembayaran",
+      "Tanggal Order",
+    ];
+
+    const rows = filtered.map((order) => [
+      order.order_code,
+      order.customer?.name || "-",
+      order.customer?.email || "-",
+      order.event?.title || "-",
+      formatItemSummary(order),
+      Number(order.total_amount) || 0,
+      order.status,
+      order.payment?.method ?? "-",
+      order.payment?.status ?? "belum ada",
+      order.created_at ? new Date(order.created_at).toLocaleString("id-ID") : "-",
+    ]);
+
+    const csvContent =
+      "\uFEFF" +
+      [headers, ...rows].map((row) => row.map(escapeCsv).join(",")).join("\r\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.setAttribute("download", `laporan-pesanan-${statusFilter}-${dateStamp}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6 bg-white px-6 py-8 text-neutral-900 md:px-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -62,13 +122,23 @@ export default function AdminOrdersPage() {
             Daftar Pesanan
           </h1>
         </div>
-        <button
-          onClick={() => void loadData()}
-          className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-800 hover:bg-neutral-50"
-        >
-          <RefreshCw size={14} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleExportCsv}
+            disabled={loading || filtered.length === 0}
+            className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-neutral-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Download size={14} />
+            Export CSV
+          </button>
+          <button
+            onClick={() => void loadData()}
+            className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-800 hover:bg-neutral-50"
+          >
+            <RefreshCw size={14} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -131,11 +201,7 @@ export default function AdminOrdersPage() {
                   </td>
                   <td className="px-5 py-4 text-xs text-neutral-700">
                     <div className="font-bold text-neutral-900">{order.event?.title || "-"}</div>
-                    <div>
-                      {order.items
-                        .map((i) => `${i.category_name ?? "Tiket"} × ${i.quantity}`)
-                        .join(", ")}
-                    </div>
+                    <div>{formatItemSummary(order)}</div>
                   </td>
                   <td className="px-5 py-4 font-mono font-bold text-neutral-900">
                     {formatRupiah(order.total_amount)}
@@ -145,8 +211,15 @@ export default function AdminOrdersPage() {
                       {order.status}
                     </span>
                   </td>
-                  <td className="px-5 py-4 text-xs font-semibold uppercase text-amber-700">
-                    {order.payment?.status ?? "belum ada"}
+                  <td className="px-5 py-4 text-xs">
+                    <div className="font-bold uppercase text-amber-700">
+                      {order.payment?.status ?? "belum ada"}
+                    </div>
+                    {order.payment?.method ? (
+                      <div className="mt-0.5 font-mono text-[10px] uppercase text-neutral-500">
+                        {order.payment.method}
+                      </div>
+                    ) : null}
                   </td>
                 </tr>
               ))

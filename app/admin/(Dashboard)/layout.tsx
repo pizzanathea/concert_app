@@ -23,8 +23,8 @@ export default function DashboardLayout({
               &copy; 2026 <BrandText text="Z Fest" />. All Rights Reserved
             </span>
           </div>
-          <Link href="/terms" className="text-amber-600 font-semibold transition-colors hover:underline">
-            Terms and Conditions
+          <Link href="/info" className="text-amber-600 font-semibold transition-colors hover:underline">
+            Informasi &amp; Ketentuan
           </Link>
         </div>
       </footer>

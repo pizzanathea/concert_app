@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { clearAdminSession, getAdminUser } from "@/lib/admin-api";
 
 const navItems = [
   { label: "Ringkasan", href: "/admin/dashboard" },
@@ -9,23 +11,34 @@ const navItems = [
   { label: "Kategori Tiket", href: "/admin/kategori-tiket" },
   { label: "Artis", href: "/admin/Artis" },
   { label: "Pesanan", href: "/admin/pesanan" },
+  { label: "Check-In", href: "/admin/checkin" },
 ];
 
 export default function AdminHeader() {
   const pathname = usePathname();
   const router = useRouter();
+  const [currentDate, setCurrentDate] = useState("");
+  const [adminName, setAdminName] = useState("Admin · Panitia");
+
+  useEffect(() => {
+    setCurrentDate(
+      new Intl.DateTimeFormat("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(new Date())
+    );
+    const user = getAdminUser();
+    if (user?.name) {
+      setAdminName(user.name);
+    }
+  }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    router.push("/admin/login");
+    clearAdminSession();
+    router.replace("/admin/login");
   };
-
-  const currentDate = new Intl.DateTimeFormat("id-ID", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date());
 
   return (
     <header className="sticky top-0 z-50 border-b border-neutral-200 bg-white/95 backdrop-blur-md">
@@ -49,7 +62,7 @@ export default function AdminHeader() {
           </span>
           <div className="flex items-center gap-2 rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1.5 text-neutral-700">
             <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="font-semibold">Admin · Panitia</span>
+            <span className="font-semibold">{adminName}</span>
           </div>
           <button
             onClick={handleLogout}

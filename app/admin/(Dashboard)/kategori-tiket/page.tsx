@@ -48,9 +48,13 @@ export default function AdminTicketCategoriesPage() {
       setCategories(cats);
       setAvailability(avail);
     } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
       setError(err instanceof AdminApiError ? err.message : "Gagal memuat kategori tiket.");
     }
-  }, []);
+  }, [router]);
 
   const loadInitial = useCallback(async () => {
     if (!getAdminToken()) {
@@ -68,6 +72,10 @@ export default function AdminTicketCategoriesPage() {
         await loadCategories(firstId);
       }
     } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
       setError(err instanceof AdminApiError ? err.message : "Gagal memuat data konser.");
     } finally {
       setLoading(false);
@@ -121,6 +129,10 @@ export default function AdminTicketCategoriesPage() {
       setModalOpen(false);
       await loadCategories(selectedEventId);
     } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
       setError(err instanceof AdminApiError ? err.message : "Gagal menyimpan kategori tiket.");
     } finally {
       setSaving(false);
@@ -136,6 +148,10 @@ export default function AdminTicketCategoriesPage() {
       showToast("Kategori tiket dihapus.");
       await loadCategories(selectedEventId);
     } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
       setError(err instanceof AdminApiError ? err.message : "Gagal menghapus kategori tiket.");
     }
   };

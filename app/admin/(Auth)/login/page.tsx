@@ -113,26 +113,21 @@ export default function AdminLoginPage() {
               {isSubmitting ? "MEMPROSES..." : "LOGIN"}
             </button>
 
-            {/* Forgot Password (Warna palet amber kita) */}
             <div className="pt-1 text-center">
-              <a
-                href="#forgot"
-                className="text-xs font-medium text-amber-500 transition-colors hover:text-amber-600 hover:underline"
-              >
-                Forgot Password?
-              </a>
+              <span className="text-xs text-neutral-500">
+                Akses khusus panitia &amp; admin Z FEST
+              </span>
             </div>
           </form>
         </div>
 
-        {/* Don't have an account? Sign up (Warna palet amber kita) */}
         <p className="mt-6 text-center text-xs font-medium text-neutral-600">
-          Don&apos;t have an account?{" "}
+          Bukan panitia?{" "}
           <Link
-            href="/admin/login"
+            href="/"
             className="font-semibold text-amber-500 transition-colors hover:text-amber-600 hover:underline"
           >
-            Sign up
+            Kembali ke Beranda
           </Link>
         </p>
       </main>
@@ -148,8 +143,8 @@ export default function AdminLoginPage() {
               &copy; 2026 <BrandText text="Z Fest" tone="on-dark" />. All Rights Reserved
             </span>
           </div>
-          <Link href="/terms" className="text-amber-400 transition-colors hover:underline">
-            Terms and Conditions
+          <Link href="/info" className="text-amber-400 transition-colors hover:underline">
+            Informasi &amp; Ketentuan
           </Link>
         </div>
       </footer>

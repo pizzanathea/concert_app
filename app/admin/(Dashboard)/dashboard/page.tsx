@@ -80,6 +80,12 @@ export default function DashboardPage() {
     void loadDashboardData();
   }, [loadDashboardData]);
 
+  useEffect(() => {
+    return () => {
+      if (proofUrl) URL.revokeObjectURL(proofUrl);
+    };
+  }, [proofUrl]);
+
   const openInspectModal = async (payment: AdminPayment) => {
     setSelectedPayment(payment);
     setProofUrl(null);
