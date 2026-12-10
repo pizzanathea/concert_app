@@ -1,9 +1,40 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { scheduleDays } from "../data/schedule-data";
 import BrandText from "@/app/components/ui/BrandText";
+import { fetchAdminEvents, type AdminEvent } from "@/lib/admin-api";
+
+const WEEKDAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+function formatCardDate(isoDate: string) {
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return null;
+  return {
+    weekday: WEEKDAYS[d.getUTCDay()] ?? "CONCERT",
+    date: `${String(d.getUTCDate()).padStart(2, "0")} ${MONTHS[d.getUTCMonth()] ?? ""}`,
+    year: String(d.getUTCFullYear()),
+  };
+}
 
 export default function ScheduleOverviewPage() {
+  const [liveEvents, setLiveEvents] = useState<AdminEvent[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    void fetchAdminEvents()
+      .then((list) => {
+        if (mounted) setLiveEvents(list);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   return (
     <main className="min-h-screen overflow-hidden bg-[#f5f1e9] text-black">
       <section className="relative isolate flex min-h-[68svh] flex-col justify-end overflow-hidden bg-[#080706] px-6 pb-14 pt-32 text-white md:min-h-[76svh] md:px-10 md:pb-20 lg:px-16">
@@ -53,46 +84,56 @@ export default function ScheduleOverviewPage() {
           </div>
 
           <div className="grid gap-3 md:grid-cols-3">
-            {scheduleDays.map((day, index) => (
-              <Link
-                key={day.slug}
-                href={`/schedule/${day.slug}`}
-                className={`group relative min-h-60 overflow-hidden rounded-2xl p-6 transition-transform duration-300 hover:-translate-y-1 md:min-h-80 md:p-8 ${
-                  index === 1
-                    ? "bg-[#17120c] text-white"
-                    : "bg-white/75 text-black"
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute -right-10 -top-8 h-44 w-44 rounded-full blur-3xl ${
-                    index === 1 ? "bg-amber-400/15" : "bg-orange-400/15"
+            {scheduleDays.map((day, index) => {
+              const matchedEvent = liveEvents[index];
+              const parsed = matchedEvent ? formatCardDate(matchedEvent.event_date) : null;
+              const dateLabel = parsed ? `${parsed.date} · ${parsed.year}` : `${day.date} · 2026`;
+              const heading = parsed ? parsed.weekday : day.weekday;
+              const subtitle = matchedEvent
+                ? `${matchedEvent.title} · ${matchedEvent.location}`
+                : `${day.entries.length} moments · ${day.mood}`;
+
+              return (
+                <Link
+                  key={day.slug}
+                  href={`/schedule/${day.slug}`}
+                  className={`group relative min-h-60 overflow-hidden rounded-2xl p-6 transition-transform duration-300 hover:-translate-y-1 md:min-h-80 md:p-8 ${
+                    index === 1
+                      ? "bg-[#17120c] text-white"
+                      : "bg-white/75 text-black"
                   }`}
-                />
-                <div className="relative flex h-full flex-col justify-between">
-                  <div className="flex items-start justify-between">
-                    <span className="text-[9px] font-semibold tracking-[0.2em] text-current/45">
-                      0{day.id}
-                    </span>
-                    <ArrowUpRight
-                      size={18}
-                      className="text-current/45 transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1"
-                    />
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute -right-10 -top-8 h-44 w-44 rounded-full blur-3xl ${
+                      index === 1 ? "bg-amber-400/15" : "bg-orange-400/15"
+                    }`}
+                  />
+                  <div className="relative flex h-full flex-col justify-between">
+                    <div className="flex items-start justify-between">
+                      <span className="text-[9px] font-semibold tracking-[0.2em] text-current/45">
+                        0{day.id}
+                      </span>
+                      <ArrowUpRight
+                        size={18}
+                        className="text-current/45 transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1"
+                      />
+                    </div>
+                    <div>
+                      <p className="mb-3 text-[9px] font-semibold uppercase tracking-[0.25em] text-amber-600">
+                        {dateLabel}
+                      </p>
+                      <h3 className="text-4xl font-black uppercase leading-[0.88] tracking-[-0.07em] md:text-5xl">
+                        {heading}
+                      </h3>
+                      <p className="mt-4 truncate text-[9px] font-medium uppercase tracking-[0.2em] text-current/55">
+                        {subtitle}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="mb-3 text-[9px] font-semibold uppercase tracking-[0.25em] text-amber-600">
-                      {day.date} · 2026
-                    </p>
-                    <h3 className="text-4xl font-black uppercase leading-[0.88] tracking-[-0.07em] md:text-5xl">
-                      {day.weekday}
-                    </h3>
-                    <p className="mt-4 text-[9px] font-medium uppercase tracking-[0.2em] text-current/45">
-                      {day.entries.length} moments · {day.mood}
-                    </p>
-                  </div>
-                </div>
-              </Link>
-            ))}
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>

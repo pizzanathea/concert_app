@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowUp, Download } from "lucide-react";
 import type { ScheduleDay, ScheduleEntry } from "../data/schedule-data";
+import { fetchAdminEvents, fetchArtists } from "@/lib/admin-api";
 
 const stageNames = [
   "FESTIVAL GROUNDS",
@@ -44,7 +46,74 @@ const timeSlots = Array.from({ length: 32 }, (_, index) => {
   };
 });
 
+type RenderScheduleEntry = {
+  time: string;
+  end: string;
+  stage: ScheduleEntry["stage"];
+  title: string;
+  detail: string;
+  kind: ScheduleEntry["kind"];
+};
+
 export default function ScheduleDayContent({ day }: { day: ScheduleDay }) {
+  const [displayDate, setDisplayDate] = useState<string>(day.fullDate);
+  const [eventSubtitle, setEventSubtitle] = useState<string | null>(null);
+  const [entries, setEntries] = useState<RenderScheduleEntry[]>(() =>
+    day.entries.map((entry) => ({ ...entry }))
+  );
+
+  useEffect(() => {
+    let mounted = true;
+    void Promise.all([fetchAdminEvents(), fetchArtists()])
+      .then(([events, artists]) => {
+        if (!mounted || events.length === 0) return;
+        const matched = events[day.id - 1];
+        if (!matched) return;
+
+        const d = new Date(matched.event_date);
+        if (!Number.isNaN(d.getTime())) {
+          setDisplayDate(
+            new Intl.DateTimeFormat("en-GB", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+              timeZone: "UTC",
+            }).format(d)
+          );
+        }
+        setEventSubtitle(`${matched.title} · ${matched.location}`);
+
+        const artistList =
+          matched.artists && matched.artists.length > 0
+            ? matched.artists
+            : artists.slice(0, 2);
+
+        if (artistList.length > 0) {
+          let artistIdx = 0;
+          const updated: RenderScheduleEntry[] = day.entries.map((entry) => {
+            if (entry.kind !== "artist") return { ...entry };
+            const liveArtist = artistList[artistIdx % artistList.length];
+            artistIdx += 1;
+            return {
+              ...entry,
+              title: liveArtist.name,
+              detail:
+                liveArtist.description?.trim() ||
+                `Live performance by ${liveArtist.name} at ${matched.title}.`,
+            };
+          });
+          setEntries(updated);
+        }
+      })
+      .catch(() => {
+        // Keep static schedule fallback when backend is unreachable
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [day]);
+
   return (
     <main className="min-h-screen overflow-hidden bg-[#f5f1e9] text-black">
       <section className="px-4 pb-24 pt-28 md:px-8 md:pb-32 md:pt-32 lg:px-12">
@@ -52,8 +121,13 @@ export default function ScheduleDayContent({ day }: { day: ScheduleDay }) {
           <div className="mb-8 text-center">
             <p className="text-sm font-semibold md:text-base">Schedule:</p>
             <h2 className="mt-1 text-xl font-semibold tracking-[-0.03em] md:text-2xl">
-              {day.fullDate}
+              {displayDate}
             </h2>
+            {eventSubtitle && (
+              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">
+                {eventSubtitle}
+              </p>
+            )}
             <p className="mt-3 text-[9px] font-medium uppercase tracking-[0.22em] text-black/40">
               Scroll sideways to explore every stage
             </p>
@@ -130,7 +204,7 @@ export default function ScheduleDayContent({ day }: { day: ScheduleDay }) {
                     </div>
                   ))}
 
-                {day.entries.map((entry, index) => {
+                {entries.map((entry, index) => {
                   const startOffset =
                     timeToMinutes(entry.time) - 15 * 60;
                   const duration =
