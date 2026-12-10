@@ -1,4 +1,3 @@
-import Image from "next/image";
 import type { Slide } from "@/lib/slides";
 import BrandText from "@/app/components/ui/BrandText";
 
@@ -42,12 +41,11 @@ export default function SlideItem({ slide }: { slide: Slide }) {
 
       {slide.image && (
         <div className="relative h-72 w-56 flex-shrink-0 overflow-hidden rounded-xl grayscale md:h-96 md:w-72">
-          <Image
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
             src={slide.image}
             alt={slide.title}
-            fill
-            className="object-cover"
-            priority
+            className="h-full w-full object-cover"
           />
         </div>
       )}
