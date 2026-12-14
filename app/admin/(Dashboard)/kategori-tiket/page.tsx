@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
+import { CheckCircle2, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
 import {
   AdminApiError,
   createCategory,
@@ -39,22 +39,25 @@ export default function AdminTicketCategoriesPage() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const loadCategories = useCallback(async (eventId: number) => {
-    try {
-      const [cats, avail] = await Promise.all([
-        fetchEventCategories(eventId),
-        fetchAdminEventAvailability(eventId),
-      ]);
-      setCategories(cats);
-      setAvailability(avail);
-    } catch (err) {
-      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
-        router.replace("/admin/login");
-        return;
+  const loadCategories = useCallback(
+    async (eventId: number) => {
+      try {
+        const [cats, avail] = await Promise.all([
+          fetchEventCategories(eventId),
+          fetchAdminEventAvailability(eventId),
+        ]);
+        setCategories(cats);
+        setAvailability(avail);
+      } catch (err) {
+        if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+          router.replace("/admin/login");
+          return;
+        }
+        setError(err instanceof AdminApiError ? err.message : "Gagal memuat kategori tiket.");
       }
-      setError(err instanceof AdminApiError ? err.message : "Gagal memuat kategori tiket.");
-    }
-  }, [router]);
+    },
+    [router]
+  );
 
   const loadInitial = useCallback(async () => {
     if (!getAdminToken()) {
@@ -164,40 +167,42 @@ export default function AdminTicketCategoriesPage() {
     }).format(Number(val) || 0);
 
   return (
-    <div className="space-y-6 bg-white px-6 py-8 text-neutral-900 md:px-8">
+    <div className="space-y-6 px-6 py-8 text-neutral-900 md:px-8">
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-2xl border border-neutral-200 bg-white px-5 py-3 text-sm font-semibold text-neutral-900 shadow-xl">
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-2xl border border-amber-400/40 bg-[#0B0B0B] px-5 py-3.5 text-sm font-semibold text-white shadow-2xl">
+          <CheckCircle2 size={17} className="text-amber-400" />
           {toast}
         </div>
       )}
 
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#0B0B0B] p-6 text-white shadow-[0_14px_38px_rgba(11,11,11,0.14)] sm:flex-row sm:items-center md:p-7">
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-amber-600">
-            Inventori &amp; Harga
+          <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-400">
+            Inventori &amp; Harga · {categories.length} Kategori
           </span>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-900 md:text-3xl">
+          <h1 className="mt-1.5 text-2xl font-black tracking-tight text-white md:text-3xl">
             Kelola Kategori Tiket &amp; Kuota
           </h1>
         </div>
         <button
           disabled={selectedEventId === null}
           onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-neutral-950 shadow-sm hover:bg-amber-300 disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-xs font-black uppercase tracking-wider text-[#0B0B0B] shadow-sm transition-colors hover:bg-amber-300 disabled:opacity-50"
         >
           <Plus size={16} />
           Tambah Kategori
         </button>
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      {/* Concert Filter Card */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <label className="text-xs font-bold uppercase tracking-wider text-neutral-500">
-          Pilih Konser:
+          Pilih Konser Aktif:
         </label>
         <select
           value={selectedEventId ?? ""}
           onChange={(e) => void handleEventChange(Number(e.target.value))}
-          className="rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm font-semibold text-neutral-900 outline-none focus:border-neutral-900"
+          className="rounded-xl border border-neutral-200 bg-[#f6f4ef] px-4 py-2 text-sm font-bold text-neutral-900 outline-none focus:border-amber-500 sm:min-w-[300px]"
         >
           {events.map((ev) => (
             <option key={ev.id} value={ev.id}>
@@ -208,105 +213,123 @@ export default function AdminTicketCategoriesPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
           {error}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-neutral-200 bg-neutral-50 text-[11px] uppercase tracking-wider text-neutral-600">
-              <th className="px-5 py-4 font-bold">Kategori</th>
-              <th className="px-5 py-4 font-bold">Harga</th>
-              <th className="px-5 py-4 text-right font-bold">Kuota</th>
-              <th className="px-5 py-4 text-right font-bold">Terjual</th>
-              <th className="px-5 py-4 text-right font-bold">Dipesan</th>
-              <th className="px-5 py-4 text-right font-bold">Tersedia</th>
-              <th className="px-5 py-4 text-right font-bold">Aksi</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-100">
-            {loading ? (
-              <tr>
-                <td colSpan={7} className="px-5 py-8 text-center text-neutral-500">
-                  Memuat kategori tiket...
-                </td>
+      <div className="overflow-hidden rounded-3xl border border-black/5 bg-white shadow-[0_10px_30px_rgba(10,5,0,0.04)]">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-neutral-100 bg-[#faf8f4] text-[10px] uppercase tracking-wider text-neutral-500">
+                <th className="px-6 py-4 font-bold">Kategori</th>
+                <th className="px-5 py-4 font-bold">Harga</th>
+                <th className="px-4 py-4 text-right font-bold">Kuota</th>
+                <th className="px-4 py-4 text-right font-bold">Terjual</th>
+                <th className="px-4 py-4 text-right font-bold">Dipesan</th>
+                <th className="px-4 py-4 text-right font-bold">Tersedia</th>
+                <th className="px-6 py-4 text-right font-bold">Aksi</th>
               </tr>
-            ) : categories.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-5 py-10 text-center text-neutral-500">
-                  <Ticket className="mx-auto mb-2 text-neutral-400" size={24} />
-                  Belum ada kategori tiket untuk konser ini.
-                </td>
-              </tr>
-            ) : (
-              categories.map((cat) => {
-                const av = availability.find((a) => a.category_id === cat.id);
-                return (
-                  <tr key={cat.id} className="hover:bg-neutral-50/70">
-                    <td className="px-5 py-4 font-bold text-neutral-900">{cat.name}</td>
-                    <td className="px-5 py-4 font-mono text-neutral-700">{formatRupiah(cat.price)}</td>
-                    <td className="px-5 py-4 text-right font-mono">{cat.quota}</td>
-                    <td className="px-5 py-4 text-right font-mono font-bold text-emerald-600">
-                      {av?.sold ?? 0}
-                    </td>
-                    <td className="px-5 py-4 text-right font-mono text-amber-600">
-                      {av?.reserved ?? 0}
-                    </td>
-                    <td className="px-5 py-4 text-right font-mono font-semibold text-neutral-900">
-                      {av?.available ?? cat.quota}
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          onClick={() => openEdit(cat)}
-                          className="rounded-lg border border-neutral-200 p-2 text-neutral-700 hover:bg-neutral-100"
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          onClick={() => void handleDelete(cat)}
-                          className="rounded-lg border border-red-200 p-2 text-red-600 hover:bg-red-50"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-neutral-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-6 py-10 text-center text-xs text-neutral-500">
+                    Memuat kategori tiket...
+                  </td>
+                </tr>
+              ) : categories.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-6 py-12 text-center text-neutral-500">
+                    <Ticket className="mx-auto mb-2 text-neutral-400" size={26} />
+                    <span className="text-xs">Belum ada kategori tiket untuk konser ini.</span>
+                  </td>
+                </tr>
+              ) : (
+                categories.map((cat) => {
+                  const av = availability.find((a) => a.category_id === cat.id);
+                  return (
+                    <tr key={cat.id} className="transition-colors hover:bg-[#faf8f4]">
+                      <td className="px-6 py-4 font-extrabold text-neutral-950">{cat.name}</td>
+                      <td className="px-5 py-4 font-mono text-xs font-bold text-neutral-800">
+                        {formatRupiah(cat.price)}
+                      </td>
+                      <td className="px-4 py-4 text-right font-mono text-xs">{cat.quota}</td>
+                      <td className="px-4 py-4 text-right font-mono text-xs font-bold text-emerald-600">
+                        {av?.sold ?? 0}
+                      </td>
+                      <td className="px-4 py-4 text-right font-mono text-xs font-semibold text-amber-600">
+                        {av?.reserved ?? 0}
+                      </td>
+                      <td className="px-4 py-4 text-right font-mono text-xs font-bold text-neutral-900">
+                        {av?.available ?? cat.quota}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            onClick={() => openEdit(cat)}
+                            className="rounded-xl border border-neutral-200 bg-white p-2 text-neutral-700 transition-colors hover:border-amber-400 hover:bg-amber-50"
+                            title="Edit"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            onClick={() => void handleDelete(cat)}
+                            className="rounded-xl border border-red-200 bg-white p-2 text-red-600 transition-colors hover:bg-red-50"
+                            title="Hapus"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between border-b border-neutral-200 pb-3">
-              <h2 className="text-lg font-bold text-neutral-900">
-                {editing ? "Edit Kategori Tiket" : "Tambah Kategori Tiket"}
-              </h2>
-              <button onClick={() => setModalOpen(false)} className="text-neutral-400 hover:text-neutral-700">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border border-black/10 bg-white p-6 shadow-2xl md:p-7">
+            <div className="mb-5 flex items-center justify-between border-b border-neutral-100 pb-3.5">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-600">
+                  Formulir Kategori
+                </span>
+                <h2 className="text-lg font-black text-neutral-950">
+                  {editing ? "Edit Kategori Tiket" : "Tambah Kategori Tiket"}
+                </h2>
+              </div>
+              <button
+                onClick={() => setModalOpen(false)}
+                className="rounded-xl p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+              >
                 <X size={18} />
               </button>
             </div>
 
             <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-neutral-700">Nama Kategori *</label>
+                <label className="mb-1 block text-xs font-bold text-neutral-700">
+                  Nama Kategori *
+                </label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="VIP / Regular / Festival"
-                  className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-900"
+                  className="w-full rounded-xl border border-neutral-300 px-3.5 py-2.5 text-sm outline-none focus:border-amber-500"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-neutral-700">Harga (IDR) *</label>
+                <label className="mb-1 block text-xs font-bold text-neutral-700">
+                  Harga (IDR) *
+                </label>
                 <input
                   type="number"
                   required
@@ -314,18 +337,22 @@ export default function AdminTicketCategoriesPage() {
                   step="1"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-900"
+                  placeholder="500000"
+                  className="w-full rounded-xl border border-neutral-300 px-3.5 py-2.5 text-sm outline-none focus:border-amber-500"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-neutral-700">Kuota *</label>
+                <label className="mb-1 block text-xs font-bold text-neutral-700">
+                  Kuota Tiket *
+                </label>
                 <input
                   type="number"
                   required
                   min={1}
+                  step="1"
                   value={quota}
                   onChange={(e) => setQuota(e.target.value)}
-                  className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-900"
+                  className="w-full rounded-xl border border-neutral-300 px-3.5 py-2.5 text-sm outline-none focus:border-amber-500"
                 />
               </div>
 
@@ -333,14 +360,14 @@ export default function AdminTicketCategoriesPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="flex-1 rounded-xl border border-neutral-300 py-2.5 text-xs font-bold text-neutral-700"
+                  className="flex-1 rounded-xl border border-neutral-300 py-3 text-xs font-bold text-neutral-700 hover:bg-neutral-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 rounded-xl bg-amber-400 py-2.5 text-xs font-bold text-neutral-950 hover:bg-amber-300 disabled:opacity-50"
+                  className="flex-1 rounded-xl bg-amber-400 py-3 text-xs font-black uppercase tracking-wider text-[#0B0B0B] hover:bg-amber-300 disabled:opacity-50"
                 >
                   {saving ? "Menyimpan..." : "Simpan"}
                 </button>

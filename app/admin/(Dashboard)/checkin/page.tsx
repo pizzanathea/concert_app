@@ -206,22 +206,22 @@ export default function AdminCheckInPage() {
   };
 
   return (
-    <div className="space-y-6 bg-white px-6 py-8 text-neutral-900 md:px-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="space-y-6 px-6 py-8 text-neutral-900 md:px-8">
+      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#0B0B0B] p-6 text-white shadow-[0_14px_38px_rgba(11,11,11,0.14)] sm:flex-row sm:items-center md:p-7">
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-amber-600">
-            Pintu Masuk Konser
+          <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-400">
+            Pintu Masuk Konser · Live Gate Scanner
           </span>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-900 md:text-3xl">
+          <h1 className="mt-1.5 text-2xl font-black tracking-tight text-white md:text-3xl">
             Check-In &amp; Validasi E-Ticket QR
           </h1>
         </div>
         <button
           onClick={() => (cameraActive ? stopCamera() : void startCamera())}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold shadow-sm transition-colors ${
+          className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-black uppercase tracking-wider shadow-sm transition-colors ${
             cameraActive
-              ? "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-              : "bg-amber-400 text-neutral-950 hover:bg-amber-300"
+              ? "border border-red-500/40 bg-red-500/20 text-red-200 hover:bg-red-500 hover:text-white"
+              : "bg-amber-400 text-[#0B0B0B] hover:bg-amber-300"
           }`}
         >
           {cameraActive ? <CameraOff size={15} /> : <Camera size={15} />}
@@ -231,7 +231,7 @@ export default function AdminCheckInPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Scanner & Manual Input */}
-        <div className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+        <div className="space-y-4 rounded-3xl border border-black/5 bg-white p-6 shadow-[0_10px_30px_rgba(10,5,0,0.04)]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
               Webcam QR Scanner
@@ -307,7 +307,7 @@ export default function AdminCheckInPage() {
         </div>
 
         {/* Validation Result Panel */}
-        <div className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+        <div className="space-y-4 rounded-3xl border border-black/5 bg-white p-6 shadow-[0_10px_30px_rgba(10,5,0,0.04)]">
           <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
             Hasil Validasi Terakhir
           </span>
