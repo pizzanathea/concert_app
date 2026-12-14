@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ExternalLink, LogOut } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { clearAdminSession, getAdminUser } from "@/lib/admin-api";
 
 const navItems = [
@@ -19,7 +19,7 @@ export default function AdminHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [currentDate, setCurrentDate] = useState("");
-  const [adminName, setAdminName] = useState("Admin Panitia");
+  const [adminName, setAdminName] = useState("Admin");
 
   useEffect(() => {
     setCurrentDate(
@@ -42,59 +42,59 @@ export default function AdminHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0B0B0B]/95 text-white shadow-[0_8px_30px_rgba(0,0,0,0.22)] backdrop-blur-md">
-      {/* Top Bar */}
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-3.5 md:px-8">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/admin/dashboard"
-            className="flex items-center gap-2.5 text-xl font-black tracking-tight text-white transition-opacity hover:opacity-90"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-400 text-sm font-black text-[#0B0B0B]">
-              Z
-            </span>
-            <span>
-              Z<span className="text-amber-400">FEST</span>
-            </span>
-            <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-300">
-              Admin
-            </span>
-          </Link>
-        </div>
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0B0B0B] text-white">
+      {/* Top editorial bar */}
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-4 md:px-8">
+        <Link
+          href="/admin/dashboard"
+          className="flex items-baseline gap-2.5 transition-opacity hover:opacity-85"
+        >
+          <span className="text-xl font-black tracking-tight text-white">
+            Z<span className="text-amber-400">FEST</span>
+          </span>
+          <span className="text-white/25">/</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/60">
+            Admin
+          </span>
+        </Link>
 
-        <div className="flex items-center gap-3 text-xs">
+        <div className="flex items-center gap-4 text-xs">
           {currentDate ? (
-            <span className="hidden text-white/45 lg:inline-block">{currentDate}</span>
+            <>
+              <span className="hidden text-white/40 lg:inline">{currentDate}</span>
+              <span className="hidden h-3.5 w-px bg-white/15 lg:inline-block" />
+            </>
           ) : null}
 
           <Link
             href="/"
-            className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 font-semibold text-white/80 transition-colors hover:border-amber-400/50 hover:text-amber-300 sm:inline-flex"
+            className="hidden items-center gap-1 font-medium text-white/65 transition-colors hover:text-amber-400 sm:inline-flex"
           >
-            <ExternalLink size={12} />
             Lihat Web
+            <ArrowUpRight size={13} />
           </Link>
 
-          <div className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-white/90">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-            <span className="max-w-[140px] truncate font-semibold">{adminName}</span>
-          </div>
+          <span className="hidden h-3.5 w-px bg-white/15 sm:inline-block" />
+
+          <span className="max-w-[140px] truncate font-semibold text-white">
+            {adminName}
+          </span>
+
+          <span className="h-3.5 w-px bg-white/15" />
 
           <button
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1.5 font-semibold text-red-300 transition-colors hover:bg-red-500 hover:text-white"
-            title="Logout"
+            className="border border-white/20 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/75 transition-colors hover:border-red-400/70 hover:text-red-300"
           >
-            <LogOut size={12} />
-            <span className="hidden sm:inline">Logout</span>
+            Logout
           </button>
         </div>
       </div>
 
-      {/* Navigation Tabs */}
+      {/* Sharp underline navigation */}
       <div className="border-t border-white/10">
         <div className="mx-auto max-w-7xl px-6 md:px-8">
-          <nav className="flex gap-1 overflow-x-auto py-1.5" aria-label="Pengelolaan">
+          <nav className="flex gap-7 overflow-x-auto" aria-label="Pengelolaan">
             {navItems.map(({ label, href }, i) => {
               const active =
                 pathname === href || pathname?.toLowerCase() === href.toLowerCase();
@@ -103,20 +103,25 @@ export default function AdminHeader() {
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`group relative flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold tracking-wide transition-all ${
-                    active
-                      ? "bg-amber-400 text-[#0B0B0B] shadow-sm"
-                      : "text-white/60 hover:bg-white/10 hover:text-white"
+                  className={`group relative whitespace-nowrap py-3.5 text-xs font-semibold tracking-wide transition-colors ${
+                    active ? "text-white" : "text-white/50 hover:text-white"
                   }`}
                 >
                   <span
-                    className={`font-mono text-[10px] ${
-                      active ? "text-[#0B0B0B]/70" : "text-amber-400/60 group-hover:text-amber-300"
+                    className={`mr-2 font-mono text-[10px] ${
+                      active ? "text-amber-400" : "text-white/30 group-hover:text-amber-400/70"
                     }`}
                   >
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   {label}
+                  <span
+                    className={`absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400 transition-transform duration-200 ${
+                      active
+                        ? "scale-x-100 opacity-100"
+                        : "scale-x-0 opacity-0 group-hover:scale-x-100 group-hover:opacity-60"
+                    }`}
+                  />
                 </Link>
               );
             })}
