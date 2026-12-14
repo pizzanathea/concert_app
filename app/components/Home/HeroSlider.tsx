@@ -70,13 +70,14 @@ export default function HeroSlider() {
         });
 
         artists.slice(0, 2).forEach((artist, idx) => {
+          const badge = [artist.genre, artist.origin].filter(Boolean).join(" · ") || "Official Lineup";
           dynamicSlides.push({
             id: `artist-${artist.id}`,
             variant: "split",
             eyebrow: "Featured Artist",
             title: artist.name,
             subtitle: artist.description?.trim() || "Performing Live at Z Fest 2026",
-            badgeLabel: "Official Lineup",
+            badgeLabel: badge,
             image: pickSafeImage(artist.photo, idx + 3),
           });
         });

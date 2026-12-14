@@ -63,13 +63,36 @@ export type AdminPayment = {
   };
 };
 
+export type AdminArtistEventSummary = {
+  id: number;
+  title: string;
+  event_date: string;
+  location: string;
+  status: "draft" | "published" | "cancelled" | "completed";
+};
+
 export type AdminArtist = {
   id: number;
   name: string;
   description: string | null;
   photo: string | null;
+  genre?: string | null;
+  origin?: string | null;
+  instagram_url?: string | null;
+  spotify_url?: string | null;
+  events?: AdminArtistEventSummary[];
   created_at?: string;
   updated_at?: string;
+};
+
+export type AdminArtistInput = {
+  name: string;
+  description: string | null;
+  photo: string | null;
+  genre?: string | null;
+  origin?: string | null;
+  instagram_url?: string | null;
+  spotify_url?: string | null;
 };
 
 export type AdminCategory = {
@@ -152,6 +175,67 @@ const USER_KEY = "concert_admin_user";
 
 export function getAdminApiBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/v1").replace(/\/+$/, "");
+}
+
+export function getAdminApiOrigin(): string {
+  const base = getAdminApiBaseUrl();
+  try {
+    return new URL(base).origin;
+  } catch {
+    return base.replace(/\/api\/v1$/i, "");
+  }
+}
+
+export function resolveMediaUrl(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("blob:") || trimmed.startsWith("data:")) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("/api/v1/media/")) {
+    return `${getAdminApiOrigin()}${trimmed}`;
+  }
+  if (trimmed.startsWith("/")) {
+    return trimmed;
+  }
+  return null;
+}
+
+export async function uploadAdminMedia(file: File): Promise<{ filename: string; url: string }> {
+  const token = getAdminToken();
+  const formData = new FormData();
+  formData.append("file", file);
+
+  let res: Response;
+  try {
+    res = await fetch(`${getAdminApiBaseUrl()}/admin/uploads`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+  } catch {
+    throw new AdminApiError("Tidak dapat terhubung ke server backend.", 0);
+  }
+
+  let payload: Partial<ApiEnvelope<{ filename: string; url: string }>> | null = null;
+  try {
+    payload = (await res.json()) as Partial<ApiEnvelope<{ filename: string; url: string }>>;
+  } catch {
+    payload = null;
+  }
+
+  if (!res.ok || payload?.success === false || !payload?.data?.url) {
+    if (res.status === 401 || res.status === 403) {
+      clearAdminSession();
+    }
+    const msg =
+      typeof payload?.message === "string" && payload.message.trim().length > 0
+        ? payload.message
+        : `Upload gagal (${res.status})`;
+    throw new AdminApiError(msg, res.status);
+  }
+
+  return payload.data;
 }
 
 export function getAdminToken(): string | null {
@@ -317,11 +401,7 @@ export async function fetchArtists(): Promise<AdminArtist[]> {
   return Array.isArray(res.data) ? res.data : [];
 }
 
-export async function createArtist(input: {
-  name: string;
-  description: string | null;
-  photo: string | null;
-}): Promise<AdminArtist> {
+export async function createArtist(input: AdminArtistInput): Promise<AdminArtist> {
   const res = await adminRequest<AdminArtist>("/admin/artists", {
     method: "POST",
     body: input,
@@ -329,10 +409,7 @@ export async function createArtist(input: {
   return res.data;
 }
 
-export async function updateArtist(
-  id: number,
-  input: { name: string; description: string | null; photo: string | null }
-): Promise<AdminArtist> {
+export async function updateArtist(id: number, input: AdminArtistInput): Promise<AdminArtist> {
   const res = await adminRequest<AdminArtist>(`/admin/artists/${id}`, {
     method: "PUT",
     body: input,

@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
   CheckCircle2,
+  Loader2,
   Lock,
   MapPin,
   Pencil,
@@ -12,6 +13,7 @@ import {
   Search,
   Trash2,
   Unlock,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -22,8 +24,10 @@ import {
   fetchArtists,
   getAdminToken,
   replaceEventArtists,
+  resolveMediaUrl,
   updateEvent,
   updateEventSalesStatus,
+  uploadAdminMedia,
   type AdminArtist,
   type AdminEvent,
 } from "@/lib/admin-api";
@@ -37,6 +41,7 @@ function statusPillClass(status: AdminEvent["status"]) {
 
 export default function AdminEventsPage() {
   const router = useRouter();
+  const posterInputRef = useRef<HTMLInputElement | null>(null);
   const [events, setEvents] = useState<AdminEvent[]>([]);
   const [artists, setArtists] = useState<AdminArtist[]>([]);
   const [query, setQuery] = useState("");
@@ -55,6 +60,8 @@ export default function AdminEventsPage() {
   const [status, setStatus] = useState<AdminEvent["status"]>("published");
   const [salesStatus, setSalesStatus] = useState<AdminEvent["sales_status"]>("open");
   const [selectedArtistIds, setSelectedArtistIds] = useState<number[]>([]);
+  const [uploadingPoster, setUploadingPoster] = useState(false);
+  const [posterError, setPosterError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const showToast = (msg: string) => {
@@ -110,6 +117,7 @@ export default function AdminEventsPage() {
     setStatus("published");
     setSalesStatus("open");
     setSelectedArtistIds([]);
+    setPosterError(null);
     setModalOpen(true);
   };
 
@@ -124,7 +132,32 @@ export default function AdminEventsPage() {
     setStatus(ev.status);
     setSalesStatus(ev.sales_status);
     setSelectedArtistIds((ev.artists ?? []).map((a) => a.id));
+    setPosterError(null);
     setModalOpen(true);
+  };
+
+  const handlePosterFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingPoster(true);
+    setPosterError(null);
+    try {
+      const uploaded = await uploadAdminMedia(file);
+      setImage(uploaded.url);
+    } catch (err) {
+      if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+        router.replace("/admin/login");
+        return;
+      }
+      setPosterError(
+        err instanceof AdminApiError
+          ? err.message
+          : "Gagal upload poster. Gunakan JPG/PNG/WebP maks. 5MB."
+      );
+    } finally {
+      setUploadingPoster(false);
+    }
   };
 
   const toggleArtist = (id: number) => {
@@ -287,11 +320,11 @@ export default function AdminEventsPage() {
                   <tr key={ev.id} className="transition-colors hover:bg-[#faf8f4]">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3.5">
-                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-black/10 bg-[#0B0B0B]">
-                          {ev.image && /^https?:\/\//i.test(ev.image) ? (
+                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-black/10 bg-[#0B0B0B]">
+                          {resolveMediaUrl(ev.image) ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={ev.image}
+                              src={resolveMediaUrl(ev.image) ?? ""}
                               alt={ev.title}
                               className="h-full w-full object-cover"
                             />
@@ -473,17 +506,69 @@ export default function AdminEventsPage() {
                   className="w-full rounded-xl border border-neutral-300 px-3.5 py-2.5 text-sm outline-none focus:border-amber-500"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-neutral-700">
-                  URL Poster (opsional)
+              <div className="rounded-xl border border-neutral-200 bg-[#faf8f4] p-3.5">
+                <label className="mb-2 block text-xs font-bold text-neutral-700">
+                  Poster Konser (Upload atau URL)
                 </label>
-                <input
-                  type="text"
-                  value={image}
-                  onChange={(e) => setImage(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full rounded-xl border border-neutral-300 px-3.5 py-2.5 text-sm outline-none focus:border-amber-500"
-                />
+                {posterError && (
+                  <p className="mb-2 text-xs font-medium text-red-600">{posterError}</p>
+                )}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                  <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-black/15 bg-[#0B0B0B]">
+                    {resolveMediaUrl(image) ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={resolveMediaUrl(image) ?? ""}
+                        alt={title || "Poster preview"}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-amber-400">
+                        <CalendarDays size={18} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <input
+                      ref={posterInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => void handlePosterFileChange(e)}
+                      className="hidden"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={uploadingPoster}
+                        onClick={() => posterInputRef.current?.click()}
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#0B0B0B] px-3 py-1.5 text-xs font-bold text-white hover:bg-neutral-800 disabled:opacity-50"
+                      >
+                        {uploadingPoster ? (
+                          <Loader2 size={13} className="animate-spin text-amber-400" />
+                        ) : (
+                          <Upload size={13} className="text-amber-400" />
+                        )}
+                        {uploadingPoster ? "Mengupload..." : "Pilih dari Komputer"}
+                      </button>
+                      {image.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => setImage("")}
+                          className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-neutral-600 hover:border-red-300 hover:text-red-600"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={image}
+                      onChange={(e) => setImage(e.target.value)}
+                      placeholder="atau tempel URL poster (https://...)"
+                      className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs outline-none focus:border-amber-500"
+                    />
+                  </div>
+                </div>
               </div>
 
               {artists.length > 0 && (
@@ -499,7 +584,7 @@ export default function AdminEventsPage() {
                           key={art.id}
                           type="button"
                           onClick={() => toggleArtist(art.id)}
-                          className={`rounded-full border px-3.5 py-1 text-xs font-bold transition-colors ${
+                          className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
                             active
                               ? "border-amber-500 bg-[#0B0B0B] text-amber-400"
                               : "border-neutral-200 bg-[#f6f4ef] text-neutral-600 hover:border-neutral-400"
@@ -523,7 +608,7 @@ export default function AdminEventsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || uploadingPoster}
                   className="flex-1 rounded-xl bg-amber-400 py-3 text-xs font-black uppercase tracking-wider text-[#0B0B0B] hover:bg-amber-300 disabled:opacity-50"
                 >
                   {saving ? "Menyimpan..." : "Simpan"}

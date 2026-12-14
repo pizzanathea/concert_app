@@ -1,3 +1,5 @@
+import { resolveMediaUrl } from "@/lib/admin-api";
+
 export type Slide = {
   id: string;
   variant: "center" | "split";
@@ -18,8 +20,9 @@ export const CONCERT_FALLBACK_IMAGES = [
 ] as const;
 
 export function pickSafeImage(raw: string | null | undefined, index: number): string {
-  if (raw && /^https?:\/\//i.test(raw.trim())) {
-    return raw.trim();
+  const resolved = resolveMediaUrl(raw);
+  if (resolved) {
+    return resolved;
   }
   return CONCERT_FALLBACK_IMAGES[index % CONCERT_FALLBACK_IMAGES.length];
 }

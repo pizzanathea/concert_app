@@ -2,9 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
+import { ArrowUpRight } from "lucide-react";
 import BrandText from "@/app/components/ui/BrandText";
 import ScrambledText from "@/app/components/ui/ScrambledText";
-import { fetchAdminEvents, fetchArtists } from "@/lib/admin-api";
+import { fetchAdminEvents, fetchArtists, resolveMediaUrl, type AdminArtist } from "@/lib/admin-api";
+
+type LineupArtist = {
+  id?: number;
+  name: string;
+  genre?: string | null;
+  origin?: string | null;
+  description?: string | null;
+  photo?: string | null;
+  instagram_url?: string | null;
+  spotify_url?: string | null;
+};
 
 type LineupDay = {
   id: number;
@@ -12,7 +24,7 @@ type LineupDay = {
   date: string;
   year: string;
   eventTitle?: string;
-  artists: string[];
+  artists: LineupArtist[];
 };
 
 const fallbackDays: LineupDay[] = [
@@ -21,23 +33,39 @@ const fallbackDays: LineupDay[] = [
     weekday: "FRIDAY",
     date: "12 DEC",
     year: "2026",
-    artists: ["Jon Batiste"],
+    artists: [{ name: "Jon Batiste", genre: "Jazz · Soul", origin: "New Orleans, USA" }],
   },
   {
     id: 2,
     weekday: "SATURDAY",
     date: "13 DEC",
     year: "2026",
-    artists: ["Ella Mai", "The 1975"],
+    artists: [
+      { name: "Ella Mai", genre: "R&B", origin: "London, UK" },
+      { name: "The 1975", genre: "Indie Rock", origin: "Manchester, UK" },
+    ],
   },
   {
     id: 3,
     weekday: "SUNDAY",
     date: "14 DEC",
     year: "2026",
-    artists: ["wave to earth"],
+    artists: [{ name: "wave to earth", genre: "Indie Pop", origin: "Seoul, South Korea" }],
   },
 ];
+
+function toLineupArtist(a: AdminArtist): LineupArtist {
+  return {
+    id: a.id,
+    name: a.name,
+    genre: a.genre ?? null,
+    origin: a.origin ?? null,
+    description: a.description ?? null,
+    photo: a.photo ?? null,
+    instagram_url: a.instagram_url ?? null,
+    spotify_url: a.spotify_url ?? null,
+  };
+}
 
 const WEEKDAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -65,17 +93,18 @@ export default function LineupPage() {
     void Promise.all([fetchAdminEvents(), fetchArtists()])
       .then(([events, artists]) => {
         if (!mounted || events.length === 0) return;
-        const allArtistNames = artists.map((a) => a.name);
+        const allArtists = artists.map(toLineupArtist);
+        const byId = new Map(allArtists.map((a) => [a.id, a]));
         const mapped: LineupDay[] = events.map((ev) => {
           const info = formatEventDay(ev.event_date);
-          const evArtists = (ev.artists ?? []).map((a) => a.name);
+          const evArtists = (ev.artists ?? []).map((a) => byId.get(a.id) ?? toLineupArtist(a));
           return {
             id: ev.id,
             weekday: info.weekday,
             date: info.date,
             year: info.year,
             eventTitle: ev.title,
-            artists: evArtists.length > 0 ? evArtists : allArtistNames,
+            artists: evArtists.length > 0 ? evArtists : allArtists,
           };
         });
         setLineupDays(mapped);
@@ -242,48 +271,103 @@ export default function LineupPage() {
                 Lineup artis untuk konser ini akan segera diumumkan.
               </div>
             ) : (
-              currentDay.artists.map((artist, index) => (
-                <motion.div
-                  key={`${currentDay.id}-${artist}`}
-                  initial={{ opacity: 0, x: -18 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.08, duration: 0.35 }}
-                  className={`group relative flex min-h-36 items-center gap-4 overflow-hidden rounded-2xl px-5 py-7 sm:min-h-48 sm:gap-8 sm:px-10 sm:py-10 ${
-                    index % 2 === 0 ? "bg-white/70" : "bg-[#efebe2]"
-                  }`}
-                >
-                  <span className="relative z-10 w-8 shrink-0 self-start pt-2 text-[9px] font-semibold tracking-[0.18em] text-amber-700 sm:w-12 sm:pt-4 sm:text-xs">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <h3 className="relative z-10 min-w-0 flex-1 text-[clamp(1.9rem,7vw,5.5rem)] font-black uppercase leading-[0.9] tracking-[-0.075em] transition-transform duration-300 group-hover:translate-x-2">
-                    <ScrambledText
-                      className="inline-block"
-                      effect="scramble"
-                      radius={110}
-                      strength={1}
-                      trail={0.25}
-                      duration={0.35}
-                      speed={1}
-                      scrambleChars=".:"
-                      scrambleColor="#d97706"
-                      clickBurst
-                      intro
-                    >
-                      {artist}
-                    </ScrambledText>
-                  </h3>
-                  <span
-                    aria-hidden="true"
-                    className="relative z-10 h-2 w-2 shrink-0 rounded-full bg-amber-400 transition-shadow duration-300 group-hover:shadow-[0_0_18px_rgba(251,191,36,0.8)] sm:h-3 sm:w-3"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute -right-10 top-1/2 h-40 w-56 -translate-y-1/2 rounded-[45%] blur-[55px] ${
-                      index % 2 === 0 ? "bg-amber-300/20" : "bg-orange-400/15"
+              currentDay.artists.map((artist, index) => {
+                const photoUrl = resolveMediaUrl(artist.photo);
+                const metaParts = [artist.genre, artist.origin].filter(Boolean);
+                return (
+                  <motion.div
+                    key={`${currentDay.id}-${artist.id ?? artist.name}`}
+                    initial={{ opacity: 0, x: -18 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.08, duration: 0.35 }}
+                    className={`group relative flex min-h-36 flex-col justify-between gap-5 overflow-hidden rounded-2xl px-5 py-7 sm:min-h-48 sm:flex-row sm:items-center sm:gap-8 sm:px-10 sm:py-10 ${
+                      index % 2 === 0 ? "bg-white/70" : "bg-[#efebe2]"
                     }`}
-                  />
-                </motion.div>
-              ))
+                  >
+                    <div className="relative z-10 flex min-w-0 flex-1 items-start gap-4 sm:items-center sm:gap-7">
+                      <span className="w-8 shrink-0 pt-2 text-[9px] font-semibold tracking-[0.18em] text-amber-700 sm:w-12 sm:pt-0 sm:text-xs">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+
+                      {photoUrl && (
+                        <div className="hidden h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-black grayscale transition-all duration-300 group-hover:grayscale-0 sm:block md:h-24 md:w-24">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={photoUrl}
+                            alt={artist.name}
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        {metaParts.length > 0 && (
+                          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.24em] text-amber-700">
+                            {metaParts.join(" · ")}
+                          </p>
+                        )}
+                        <h3 className="text-[clamp(1.9rem,6.5vw,5rem)] font-black uppercase leading-[0.9] tracking-[-0.075em] transition-transform duration-300 group-hover:translate-x-2">
+                          <ScrambledText
+                            className="inline-block"
+                            effect="scramble"
+                            radius={110}
+                            strength={1}
+                            trail={0.25}
+                            duration={0.35}
+                            speed={1}
+                            scrambleChars=".:"
+                            scrambleColor="#d97706"
+                            clickBurst
+                            intro
+                          >
+                            {artist.name}
+                          </ScrambledText>
+                        </h3>
+                        {artist.description && (
+                          <p className="mt-2.5 max-w-xl line-clamp-2 text-xs leading-relaxed text-black/60 sm:text-sm">
+                            {artist.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="relative z-10 flex shrink-0 items-center gap-4 pl-12 sm:pl-0">
+                      {artist.instagram_url && (
+                        <a
+                          href={artist.instagram_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 border-b border-black/25 pb-0.5 text-[11px] font-bold uppercase tracking-[0.16em] text-black/70 transition-colors hover:border-amber-600 hover:text-amber-700"
+                        >
+                          Instagram
+                          <ArrowUpRight size={12} />
+                        </a>
+                      )}
+                      {artist.spotify_url && (
+                        <a
+                          href={artist.spotify_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 border-b border-black/25 pb-0.5 text-[11px] font-bold uppercase tracking-[0.16em] text-black/70 transition-colors hover:border-emerald-700 hover:text-emerald-700"
+                        >
+                          Spotify
+                          <ArrowUpRight size={12} />
+                        </a>
+                      )}
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 shrink-0 rounded-full bg-amber-400 transition-shadow duration-300 group-hover:shadow-[0_0_18px_rgba(251,191,36,0.8)] sm:h-3 sm:w-3"
+                      />
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute -right-10 top-1/2 h-40 w-56 -translate-y-1/2 rounded-[45%] blur-[55px] ${
+                        index % 2 === 0 ? "bg-amber-300/20" : "bg-orange-400/15"
+                      }`}
+                    />
+                  </motion.div>
+                );
+              })
             )}
           </motion.div>
         </div>
