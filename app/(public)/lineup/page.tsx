@@ -121,7 +121,7 @@ export default function LineupPage() {
   const currentDay = lineupDays.find((day) => day.id === activeDay) ?? lineupDays[0];
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#f7f5f0] text-black">
+    <div className="min-h-screen overflow-hidden bg-[#f7f5f0] text-black">
       <section className="relative isolate flex min-h-[calc(100svh+12rem)] flex-col justify-start overflow-hidden bg-[#080706] px-6 pb-16 pt-32 text-white md:min-h-[calc(100svh+18rem)] md:px-10 md:pb-24 md:pt-40 lg:px-16">
         <div
           aria-hidden="true"
@@ -372,6 +372,6 @@ export default function LineupPage() {
           </motion.div>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

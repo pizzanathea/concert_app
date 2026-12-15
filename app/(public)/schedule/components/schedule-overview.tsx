@@ -36,7 +36,7 @@ export default function ScheduleOverviewPage() {
   }, []);
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#f5f1e9] text-black">
+    <div className="min-h-screen overflow-hidden bg-[#f5f1e9] text-black">
       <section className="relative isolate flex min-h-[68svh] flex-col justify-end overflow-hidden bg-[#080706] px-6 pb-14 pt-32 text-white md:min-h-[76svh] md:px-10 md:pb-20 lg:px-16">
         <div
           aria-hidden="true"
@@ -137,6 +137,6 @@ export default function ScheduleOverviewPage() {
           </div>
         </div>
       </section>
-    </main>
+    </div>
   );
 }
