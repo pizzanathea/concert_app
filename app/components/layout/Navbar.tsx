@@ -57,6 +57,7 @@ const menuItems = [
       { label: "Volunteer", href: "/get-involved/volunteer" },
     ],
   },
+  { label: "Article", href: "/articles" },
   { label: "Tickets", href: "/Tickets" },
   { label: "F.A.Q", href: "/faq" },
 ];

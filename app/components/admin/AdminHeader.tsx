@@ -11,6 +11,7 @@ const navItems = [
   { label: "Konser", href: "/admin/event" },
   { label: "Kategori Tiket", href: "/admin/kategori-tiket" },
   { label: "Artis", href: "/admin/Artis" },
+  { label: "Article", href: "/admin/articles" },
   { label: "Pesanan", href: "/admin/pesanan" },
   { label: "Check-In QR", href: "/admin/checkin" },
 ];

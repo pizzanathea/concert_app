@@ -521,3 +521,70 @@ export async function validateAdminTicket(code: string): Promise<AdminTicketVali
   });
   return res.data;
 }
+
+export type Article = {
+  id: number;
+  title: string;
+  slug: string;
+  category: string;
+  excerpt: string | null;
+  content: string;
+  cover_image: string | null;
+  author_name: string;
+  status: "draft" | "published";
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ArticleInput = {
+  title: string;
+  slug?: string;
+  category: string;
+  excerpt?: string | null;
+  content: string;
+  cover_image: string | null;
+  author_name: string;
+  status: "draft" | "published";
+};
+
+export async function fetchPublicArticles(params?: {
+  q?: string;
+  category?: string;
+}): Promise<Article[]> {
+  const sp = new URLSearchParams({ per_page: "50" });
+  if (params?.q?.trim()) sp.set("q", params.q.trim());
+  if (params?.category?.trim()) sp.set("category", params.category.trim());
+  const res = await adminRequest<Article[]>(`/articles?${sp.toString()}`, { auth: false });
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function fetchPublicArticleBySlug(slug: string): Promise<Article> {
+  const res = await adminRequest<Article>(`/articles/${encodeURIComponent(slug)}`, { auth: false });
+  return res.data;
+}
+
+export async function fetchAdminArticles(): Promise<Article[]> {
+  const res = await adminRequest<Article[]>("/admin/articles?per_page=100");
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function createArticle(input: ArticleInput): Promise<Article> {
+  const res = await adminRequest<Article>("/admin/articles", {
+    method: "POST",
+    body: input,
+  });
+  return res.data;
+}
+
+export async function updateArticle(id: number, input: ArticleInput): Promise<Article> {
+  const res = await adminRequest<Article>(`/admin/articles/${id}`, {
+    method: "PUT",
+    body: input,
+  });
+  return res.data;
+}
+
+export async function deleteArticle(id: number): Promise<void> {
+  await adminRequest<unknown>(`/admin/articles/${id}`, { method: "DELETE" });
+}
