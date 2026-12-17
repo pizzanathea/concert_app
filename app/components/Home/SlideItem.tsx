@@ -19,8 +19,8 @@ export default function SlideItem({ slide }: { slide: Slide }) {
 
   // variant: split
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-10 px-6 md:flex-row md:justify-between md:px-16">
-      <div className="max-w-md text-center md:text-left">
+    <div className="flex h-full flex-col items-center justify-center gap-6 px-6 pb-24 pt-4 md:flex-row md:items-center md:justify-between md:gap-12 md:px-16 md:pb-20">
+      <div className="max-w-lg text-center md:text-left">
         {slide.eyebrow && (
           <p className="mb-3 text-xs uppercase tracking-[0.3em] text-white/60">
             <BrandText text={slide.eyebrow} tone="on-dark" />
@@ -40,7 +40,7 @@ export default function SlideItem({ slide }: { slide: Slide }) {
       </div>
 
       {slide.image && (
-        <div className="relative h-72 w-56 flex-shrink-0 overflow-hidden rounded-xl grayscale md:h-96 md:w-72">
+        <div className="relative h-[44vh] min-h-[300px] w-full max-w-[360px] flex-shrink-0 overflow-hidden rounded-2xl border border-white/10 shadow-2xl grayscale transition-all duration-500 hover:grayscale-0 md:h-[72vh] md:max-h-[680px] md:w-[48vw] md:max-w-[760px]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={slide.image}
